@@ -39,3 +39,19 @@ jobs:
 
       - name: Run backend tests
         run: pytest packages/backend
+
+  ha-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Install HA test dependencies
+        run: pip install -r tests_ha/requirements.txt
+
+      - name: Run HA integration tests
+        run: pytest -c tests_ha/pytest.ini tests_ha
