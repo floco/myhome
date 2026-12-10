@@ -80,6 +80,23 @@ All of the above is configurable from **Settings**, organized into General, Cate
 
 Data is stored in `/data` inside the addon and persists across restarts and updates.
 
+## Home Assistant chores to-do list
+
+A separate custom integration shows the chores that are overdue or due soon as a to-do list in Home Assistant, for example on a dashboard with the To-do list card. Ticking an item off completes the chore in My Home.
+
+1. **Install via HACS.** Go to HACS → ⋮ → Custom repositories, add `https://github.com/floco/myhome` with category **Integration**, install **My Home**, then restart Home Assistant.
+2. **Create an API token** in My Home → Settings → API Tokens with the **Normal** role. Read-only tokens are rejected, because they can't complete chores.
+3. **Add the integration.** Go to Settings → Devices & services → Add integration → **My Home**, and enter:
+   - **URL:** `http://<add-on hostname>:8000`, where the hostname is shown on the add-on's Info page. If you mapped port 8000 in the add-on's Network settings, `http://<LAN IP>:8000` also works. Never use the ingress URL: it needs a browser session.
+   - **API token:** the token from step 2.
+   - If you have several homes, pick one. Add the integration again for each extra home.
+4. **Options:** "Days ahead" (default 7) sets how far ahead the list looks. Overdue chores are always shown.
+
+How it behaves:
+- There's one item per chore. Ticking it completes the chore in every room, the same as the main complete button in My Home.
+- The list refreshes every 5 minutes, and right after you complete something.
+- Chores can't be added, edited or un-checked from Home Assistant.
+
 ## Deploying with Docker Compose
 
 The easiest way to run MyHome outside of Home Assistant.
