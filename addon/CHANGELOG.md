@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.42.0 - 2026-12-10
+
+- New Home Assistant integration (install via HACS, category Integration): shows the chores that are overdue or due within the next 7 days as a to-do list, for example on a dashboard. Ticking a chore off in Home Assistant completes it in My Home. See the README section "Home Assistant chores to-do list" for setup; it needs an API token with the Normal role
+
 ## 0.41.1 - 2026-11-11
 
 - Fixed the "Change password" menu entry, which did not open its dialog
