@@ -56,6 +56,9 @@ class MyHomeChoresTodo(CoordinatorEntity[MyHomeCoordinator], TodoListEntity):
         # uids completed successfully but possibly still in stale coordinator
         # data (e.g. the refresh after completing failed): hidden and refused.
         self._consumed: set[str] = set()
+        # uids whose completion POST failed with an unknown outcome (it may have
+        # landed): hidden and refused until a successful refresh shows the truth.
+        self._uncertain: set[str] = set()
 
     def _all_items(self) -> list[TodoItem]:
         days = self.coordinator.config_entry.options.get(CONF_DAYS_AHEAD, DEFAULT_DAYS_AHEAD)
@@ -63,11 +66,14 @@ class MyHomeChoresTodo(CoordinatorEntity[MyHomeCoordinator], TodoListEntity):
 
     @property
     def todo_items(self) -> list[TodoItem]:
-        return [i for i in self._all_items() if i.uid not in self._consumed]
+        hidden = self._consumed | self._uncertain
+        return [i for i in self._all_items() if i.uid not in hidden]
 
     @callback
     def _handle_coordinator_update(self) -> None:
         self._consumed &= {i.uid for i in self._all_items()}
+        if self.coordinator.last_update_success:
+            self._uncertain.clear()
         super()._handle_coordinator_update()
 
     async def async_update_todo_item(self, item: TodoItem) -> None:
@@ -91,8 +97,10 @@ class MyHomeChoresTodo(CoordinatorEntity[MyHomeCoordinator], TodoListEntity):
                 await self.coordinator.async_refresh()
                 raise HomeAssistantError("Chore no longer exists") from err
             except MyHomeConnectionError as err:
-                # The POST may have landed (e.g. a timeout on the reply): refresh
-                # so a completion that went through changes the uid before a retry.
+                # The POST may have landed (e.g. a timeout on the reply): retire
+                # the uid until a successful refresh confirms the chore's state,
+                # so a retry can't record a duplicate completion meanwhile.
+                self._uncertain.add(item.uid)
                 await self.coordinator.async_refresh()
                 raise HomeAssistantError("My Home unreachable") from err
             self._consumed.add(item.uid)

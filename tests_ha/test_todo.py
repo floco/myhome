@@ -224,3 +224,24 @@ async def test_unreachable_on_complete_refreshes_before_error(hass, loaded, api)
     assert get_chores.await_count == 2
     await entity(hass).async_update_todo_item(STALE)  # retry of the stale uid
     complete.assert_awaited_once()
+
+
+async def test_unreachable_complete_and_refresh_blocks_retry_until_refresh(hass, loaded, api):
+    get_chores, complete = api
+    complete.side_effect = MyHomeConnectionError("x")
+    get_chores.side_effect = MyHomeConnectionError("x")  # the follow-up refresh fails too
+    ent = entity(hass)
+    with pytest.raises(HomeAssistantError, match="^My Home unreachable$"):
+        await ent.async_update_todo_item(STALE)
+    assert "c1@2026-12-11#0" not in [i.uid for i in ent.todo_items]
+    await ent.async_update_todo_item(STALE)  # outcome unknown: the retry is refused
+    complete.assert_awaited_once()
+
+    # A successful refresh confirms the POST never landed: the item is back.
+    get_chores.side_effect = None
+    get_chores.return_value = DOC_DUE
+    await ent.coordinator.async_refresh()
+    assert [i.uid for i in ent.todo_items] == ["c1@2026-12-11#0"]
+    complete.side_effect = None
+    await ent.async_update_todo_item(STALE)
+    assert complete.await_count == 2
