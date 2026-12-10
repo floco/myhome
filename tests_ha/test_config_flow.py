@@ -9,7 +9,11 @@ from homeassistant.const import CONF_API_TOKEN, CONF_URL, CONF_VERIFY_SSL
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.myhome.api import MyHomeAuthError, MyHomeConnectionError
+from custom_components.myhome.api import (
+    MyHomeAuthError,
+    MyHomeConnectionError,
+    MyHomeNotFoundError,
+)
 from custom_components.myhome.const import CONF_DAYS_AHEAD, CONF_HOME_ID, DOMAIN
 
 API = "custom_components.myhome.config_flow.MyHomeApi"
@@ -77,7 +81,12 @@ async def test_multiple_homes_shows_picker_then_creates(hass):
 
 @pytest.mark.parametrize(
     ("exc", "error"),
-    [(MyHomeAuthError, "invalid_auth"), (MyHomeConnectionError, "cannot_connect")],
+    [
+        (MyHomeAuthError, "invalid_auth"),
+        (MyHomeConnectionError, "cannot_connect"),
+        # A URL that isn't My Home (e.g. HA itself) answers 404 for /api/homes.
+        (MyHomeNotFoundError, "cannot_connect"),
+    ],
 )
 async def test_user_step_errors(hass, exc, error):
     p1, p2 = mock_api(exc("x"))
@@ -174,3 +183,16 @@ async def test_options_days_ahead(hass):
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options == {CONF_DAYS_AHEAD: 14}
+
+
+async def test_reauth_wrong_server_is_cannot_connect(hass):
+    entry = MockConfigEntry(domain=DOMAIN, unique_id="h1", data=ENTRY_DATA, title="Home")
+    entry.add_to_hass(hass)
+    p1, p2 = mock_api(MyHomeNotFoundError("x"))
+    with p1, p2:
+        result = await entry.start_reauth_flow(hass)
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_API_TOKEN: "new"}
+        )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "cannot_connect"}

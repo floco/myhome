@@ -16,7 +16,7 @@ from homeassistant.const import CONF_API_TOKEN, CONF_URL, CONF_VERIFY_SSL
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .api import MyHomeApi, MyHomeAuthError, MyHomeConnectionError
+from .api import MyHomeApi, MyHomeAuthError, MyHomeError
 from .const import (
     CONF_DAYS_AHEAD,
     CONF_HOME_ID,
@@ -57,7 +57,7 @@ class MyHomeConfigFlow(ConfigFlow, domain=DOMAIN):
                 homes = await self._api(user_input).get_homes()
             except MyHomeAuthError:
                 errors["base"] = "invalid_auth"
-            except MyHomeConnectionError:
+            except MyHomeError:  # unreachable, or not a My Home server (e.g. 404)
                 errors["base"] = "cannot_connect"
             else:
                 if not homes:
@@ -113,7 +113,7 @@ class MyHomeConfigFlow(ConfigFlow, domain=DOMAIN):
                 return "read_only"
         except MyHomeAuthError:
             return "invalid_auth"
-        except MyHomeConnectionError:
+        except MyHomeError:  # unreachable, or not a My Home server (e.g. 404)
             return "cannot_connect"
         return None
 
@@ -133,7 +133,7 @@ class MyHomeConfigFlow(ConfigFlow, domain=DOMAIN):
                 await self._api(data).get_homes()
             except MyHomeAuthError:
                 errors["base"] = "invalid_auth"
-            except MyHomeConnectionError:
+            except MyHomeError:  # unreachable, or not a My Home server (e.g. 404)
                 errors["base"] = "cannot_connect"
             else:
                 error = await self._check_write(data, entry.data[CONF_HOME_ID])
