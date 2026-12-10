@@ -1,0 +1,62 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to My Home",
+        "description": "Show My Home chores that are due soon as a to-do list.",
+        "data": {
+          "url": "URL",
+          "api_token": "API token",
+          "verify_ssl": "Verify SSL certificate"
+        },
+        "data_description": {
+          "url": "Use the add-on's internal address, http://<add-on hostname>:8000 (the hostname is on the add-on's Info page), or http://<LAN IP>:8000 if you mapped the port. The ingress URL does not work.",
+          "api_token": "Create one in My Home → Settings → API Tokens with the Normal role."
+        }
+      },
+      "home": {
+        "title": "Choose a home",
+        "data": {
+          "home_id": "Home"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-enter API token",
+        "description": "The API token for {home} no longer works. Enter a new one with the Normal role.",
+        "data": {
+          "api_token": "API token"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Invalid API token",
+      "cannot_connect": "Cannot connect to My Home. Use the add-on's internal address (http://<add-on hostname>:8000) or a mapped port, not the ingress URL.",
+      "read_only": "This token is read-only. Create one with the Normal role."
+    },
+    "abort": {
+      "already_configured": "This home is already set up",
+      "no_homes": "No homes found in My Home",
+      "reauth_successful": "API token updated"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "My Home options",
+        "data": {
+          "days_ahead": "Days ahead"
+        },
+        "data_description": {
+          "days_ahead": "Show chores due within this many days. Overdue chores are always shown."
+        }
+      }
+    }
+  },
+  "entity": {
+    "todo": {
+      "chores": {
+        "name": "Chores"
+      }
+    }
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connexion à My Home",
+        "description": "Afficher les tâches My Home bientôt dues sous forme de liste de tâches.",
+        "data": {
+          "url": "URL",
+          "api_token": "Jeton d'API",
+          "verify_ssl": "Vérifier le certificat SSL"
+        },
+        "data_description": {
+          "url": "Utilisez l'adresse interne du module complémentaire, http://<nom d'hôte du module>:8000 (le nom d'hôte figure sur la page Infos du module), ou http://<IP locale>:8000 si vous avez ouvert le port. L'URL d'ingress ne fonctionne pas.",
+          "api_token": "Créez-en un dans My Home → Paramètres → Jetons d'API avec le rôle Normal."
+        }
+      },
+      "home": {
+        "title": "Choisir une maison",
+        "data": {
+          "home_id": "Maison"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Saisir un nouveau jeton d'API",
+        "description": "Le jeton d'API pour {home} ne fonctionne plus. Saisissez-en un nouveau avec le rôle Normal.",
+        "data": {
+          "api_token": "Jeton d'API"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Jeton d'API invalide",
+      "cannot_connect": "Impossible de se connecter à My Home. Utilisez l'adresse interne du module (http://<nom d'hôte du module>:8000) ou un port ouvert, pas l'URL d'ingress.",
+      "read_only": "Ce jeton est en lecture seule. Créez-en un avec le rôle Normal."
+    },
+    "abort": {
+      "already_configured": "Cette maison est déjà configurée",
+      "no_homes": "Aucune maison trouvée dans My Home",
+      "reauth_successful": "Jeton d'API mis à jour"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options My Home",
+        "data": {
+          "days_ahead": "Jours à l'avance"
+        },
+        "data_description": {
+          "days_ahead": "Afficher les tâches dues dans ce nombre de jours. Les tâches en retard sont toujours affichées."
+        }
+      }
+    }
+  },
+  "entity": {
+    "todo": {
+      "chores": {
+        "name": "Tâches"
+      }
+    }
+  }
+}

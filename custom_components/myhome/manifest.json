@@ -1,0 +1,12 @@
+{
+  "domain": "myhome",
+  "name": "My Home",
+  "codeowners": ["@floco"],
+  "config_flow": true,
+  "documentation": "https://github.com/floco/myhome",
+  "integration_type": "service",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/floco/myhome/issues",
+  "requirements": [],
+  "version": "0.41.1"
+}

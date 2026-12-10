@@ -56,6 +56,15 @@ jobs:
           fi
           echo "Version $CONFIG_VERSION validated."
 
+      - name: Validate HA integration manifest version matches tag
+        run: |
+          MANIFEST_VERSION=$(python3 -c 'import json;print(json.load(open("custom_components/myhome/manifest.json"))["version"])')
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$MANIFEST_VERSION" != "$TAG_VERSION" ]; then
+            echo "ERROR: manifest.json version $MANIFEST_VERSION does not match tag $GITHUB_REF_NAME"
+            exit 1
+          fi
+
       - name: Validate addon/CHANGELOG.md has an entry for this version
         run: |
           CONFIG_VERSION=$(grep '^version:' addon/config.yaml | sed 's/version: *"\(.*\)"/\1/')
