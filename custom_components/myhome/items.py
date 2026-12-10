@@ -30,13 +30,14 @@ def effective_due(chore: dict, assignments: list[dict]) -> datetime | None:
     return min(dues) if dues else _parse(chore.get("nextDueDate"))
 
 
-def make_uid(chore_id: str, due: date) -> str:
-    """The uid changes once a chore is rescheduled, so stale completions miss."""
-    return f"{chore_id}@{due.isoformat()}"
+def make_uid(chore_id: str, due: date, completions: int) -> str:
+    """The uid changes with every completion (even one that reschedules to the
+    same date), so a stale or duplicate completion never matches an item."""
+    return f"{chore_id}@{due.isoformat()}#{completions}"
 
 
 def chore_id_from_uid(uid: str) -> str:
-    return uid.rpartition("@")[0]
+    return uid.rpartition("#")[0].rpartition("@")[0]
 
 
 def build_items(doc: dict | None, now: datetime, days_ahead: int) -> list[TodoItem]:
@@ -45,6 +46,9 @@ def build_items(doc: dict | None, now: datetime, days_ahead: int) -> list[TodoIt
         return []
     last_day = now.date() + timedelta(days=days_ahead)
     assignments = doc.get("assignments") or []
+    done: dict[str, int] = {}
+    for c in doc.get("completions") or []:
+        done[c.get("choreId")] = done.get(c.get("choreId"), 0) + 1
     rows: list[tuple[date, str, TodoItem]] = []
     for chore in doc.get("chores") or []:
         due_dt = effective_due(chore, assignments)
@@ -61,7 +65,7 @@ def build_items(doc: dict | None, now: datetime, days_ahead: int) -> list[TodoIt
                 due_date,
                 name.casefold(),
                 TodoItem(
-                    uid=make_uid(chore["id"], due_date),
+                    uid=make_uid(chore["id"], due_date, done.get(chore["id"], 0)),
                     summary=f"{emoji} {name}" if emoji else name,
                     status=TodoItemStatus.NEEDS_ACTION,
                     due=due_date,

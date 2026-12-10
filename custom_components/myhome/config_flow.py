@@ -53,23 +53,28 @@ class MyHomeConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             user_input = {**user_input, CONF_URL: user_input[CONF_URL].strip().rstrip("/")}
-            try:
-                homes = await self._api(user_input).get_homes()
-            except MyHomeAuthError:
-                errors["base"] = "invalid_auth"
-            except MyHomeError:  # unreachable, or not a My Home server (e.g. 404)
+            if "/api/hassio_ingress/" in user_input[CONF_URL]:
+                # Ingress needs a browser session; the Supervisor answers 401,
+                # which would otherwise read as "invalid token".
                 errors["base"] = "cannot_connect"
             else:
-                if not homes:
-                    return self.async_abort(reason="no_homes")
-                self._input = user_input
-                self._homes = homes
-                if len(homes) == 1:
-                    result = await self._finish(homes[0], "user", errors)
-                    if result is not None:
-                        return result
+                try:
+                    homes = await self._api(user_input).get_homes()
+                except MyHomeAuthError:
+                    errors["base"] = "invalid_auth"
+                except MyHomeError:  # unreachable, or not a My Home server (e.g. 404)
+                    errors["base"] = "cannot_connect"
                 else:
-                    return await self.async_step_home()
+                    if not homes:
+                        return self.async_abort(reason="no_homes")
+                    self._input = user_input
+                    self._homes = homes
+                    if len(homes) == 1:
+                        result = await self._finish(homes[0], "user", errors)
+                        if result is not None:
+                            return result
+                    else:
+                        return await self.async_step_home()
         return self.async_show_form(
             step_id="user",
             data_schema=self.add_suggested_values_to_schema(USER_SCHEMA, user_input),

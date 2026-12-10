@@ -11,7 +11,7 @@ from homeassistant.components.todo import (
     TodoListEntity,
     TodoListEntityFeature,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -53,11 +53,22 @@ class MyHomeChoresTodo(CoordinatorEntity[MyHomeCoordinator], TodoListEntity):
             entry_type=DeviceEntryType.SERVICE,
         )
         self._locks: dict[str, asyncio.Lock] = {}
+        # uids completed successfully but possibly still in stale coordinator
+        # data (e.g. the refresh after completing failed): hidden and refused.
+        self._consumed: set[str] = set()
+
+    def _all_items(self) -> list[TodoItem]:
+        days = self.coordinator.config_entry.options.get(CONF_DAYS_AHEAD, DEFAULT_DAYS_AHEAD)
+        return build_items(self.coordinator.data, dt_util.now(), days)
 
     @property
     def todo_items(self) -> list[TodoItem]:
-        days = self.coordinator.config_entry.options.get(CONF_DAYS_AHEAD, DEFAULT_DAYS_AHEAD)
-        return build_items(self.coordinator.data, dt_util.now(), days)
+        return [i for i in self._all_items() if i.uid not in self._consumed]
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        self._consumed &= {i.uid for i in self._all_items()}
+        super()._handle_coordinator_update()
 
     async def async_update_todo_item(self, item: TodoItem) -> None:
         if item.status != TodoItemStatus.COMPLETED:
@@ -80,6 +91,10 @@ class MyHomeChoresTodo(CoordinatorEntity[MyHomeCoordinator], TodoListEntity):
                 await self.coordinator.async_refresh()
                 raise HomeAssistantError("Chore no longer exists") from err
             except MyHomeConnectionError as err:
+                # The POST may have landed (e.g. a timeout on the reply): refresh
+                # so a completion that went through changes the uid before a retry.
+                await self.coordinator.async_refresh()
                 raise HomeAssistantError("My Home unreachable") from err
+            self._consumed.add(item.uid)
             # Refresh inside the lock so a concurrent duplicate sees the new uid.
             await self.coordinator.async_refresh()

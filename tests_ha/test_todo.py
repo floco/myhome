@@ -96,7 +96,7 @@ def entity(hass):
 async def test_entity_lists_due_soon_items(hass, loaded):
     items = await get_items(hass)
     assert [(i["uid"], i["summary"], i["due"]) for i in items] == [
-        ("c1@2026-12-11", "Vacuum", "2026-12-11")
+        ("c1@2026-12-11#0", "Vacuum", "2026-12-11")
     ]
     assert hass.states.get(ENTITY).state == "1"
 
@@ -104,7 +104,7 @@ async def test_entity_lists_due_soon_items(hass, loaded):
 async def test_complete_calls_api_and_refreshes(hass, loaded, api):
     get_chores, complete = api
     get_chores.side_effect = [DOC_RESCHEDULED]
-    await update(hass, "c1@2026-12-11")
+    await update(hass, "c1@2026-12-11#0")
     complete.assert_awaited_once_with("h1", "c1")
     assert get_chores.await_count == 2
     assert await get_items(hass) == []
@@ -114,7 +114,7 @@ async def test_uncheck_rejected(hass, loaded, api):
     with pytest.raises(
         HomeAssistantError, match="^Only completing chores is supported from Home Assistant$"
     ):
-        await update(hass, "c1@2026-12-11", status="needs_action")
+        await update(hass, "c1@2026-12-11#0", status="needs_action")
     api[1].assert_not_awaited()
 
 
@@ -130,7 +130,7 @@ async def test_concurrent_duplicate_completes_once(hass, loaded, api):
 
     complete.side_effect = slow_complete
     get_chores.return_value = DOC_RESCHEDULED
-    item = TodoItem(uid="c1@2026-12-11", summary="Vacuum", status=TodoItemStatus.COMPLETED)
+    item = TodoItem(uid="c1@2026-12-11#0", summary="Vacuum", status=TodoItemStatus.COMPLETED)
     ent = entity(hass)
     both = asyncio.gather(ent.async_update_todo_item(item), ent.async_update_todo_item(item))
     await started.wait()
@@ -144,7 +144,7 @@ async def test_concurrent_duplicate_completes_once(hass, loaded, api):
 async def test_complete_auth_error_starts_reauth(hass, loaded, api):
     api[1].side_effect = MyHomeAuthError("x")
     with pytest.raises(HomeAssistantError, match="^Token lacks permission or is invalid$"):
-        await update(hass, "c1@2026-12-11")
+        await update(hass, "c1@2026-12-11#0")
     await hass.async_block_till_done()
     flows = hass.config_entries.flow.async_progress()
     assert [f["context"]["source"] for f in flows] == ["reauth"]
@@ -154,14 +154,14 @@ async def test_complete_deleted_chore(hass, loaded, api):
     get_chores, complete = api
     complete.side_effect = MyHomeNotFoundError("x")
     with pytest.raises(HomeAssistantError, match="^Chore no longer exists$"):
-        await update(hass, "c1@2026-12-11")
+        await update(hass, "c1@2026-12-11#0")
     assert get_chores.await_count == 2
 
 
 async def test_complete_unreachable(hass, loaded, api):
     api[1].side_effect = MyHomeConnectionError("x")
     with pytest.raises(HomeAssistantError, match="^My Home unreachable$"):
-        await update(hass, "c1@2026-12-11")
+        await update(hass, "c1@2026-12-11#0")
 
 
 async def test_setup_retries_when_unreachable(hass, tz, api, entry):
@@ -183,9 +183,44 @@ async def test_setup_auth_failure_starts_reauth(hass, tz, api, entry):
 async def test_options_change_reloads_with_new_window(hass, loaded):
     hass.config_entries.async_update_entry(loaded, options={CONF_DAYS_AHEAD: 8})
     await hass.async_block_till_done()
-    assert [i["uid"] for i in await get_items(hass)] == ["c1@2026-12-11", "c8@2026-12-17"]
+    assert [i["uid"] for i in await get_items(hass)] == ["c1@2026-12-11#0", "c8@2026-12-17#0"]
 
 
 async def test_unload(hass, loaded):
     assert await hass.config_entries.async_unload(loaded.entry_id)
     assert loaded.state is ConfigEntryState.NOT_LOADED
+
+
+DOC_SAME_DATE = {**DOC_DUE, "completions": [{"id": "k1", "choreId": "c1"}]}
+STALE = TodoItem(uid="c1@2026-12-11#0", summary="Vacuum", status=TodoItemStatus.COMPLETED)
+
+
+async def test_same_date_reschedule_duplicate_completes_once(hass, loaded, api):
+    get_chores, complete = api
+    get_chores.return_value = DOC_SAME_DATE
+    ent = entity(hass)
+    await ent.async_update_todo_item(STALE)
+    await ent.async_update_todo_item(STALE)
+    complete.assert_awaited_once_with("h1", "c1")
+    assert [i.uid for i in ent.todo_items] == ["c1@2026-12-11#1"]
+
+
+async def test_refresh_failure_after_complete_blocks_duplicate(hass, loaded, api):
+    get_chores, complete = api
+    get_chores.side_effect = MyHomeConnectionError("x")
+    ent = entity(hass)
+    await ent.async_update_todo_item(STALE)
+    await ent.async_update_todo_item(STALE)
+    complete.assert_awaited_once_with("h1", "c1")
+    assert "c1@2026-12-11#0" not in [i.uid for i in ent.todo_items]
+
+
+async def test_unreachable_on_complete_refreshes_before_error(hass, loaded, api):
+    get_chores, complete = api
+    complete.side_effect = MyHomeConnectionError("x")
+    get_chores.return_value = DOC_SAME_DATE  # the POST actually landed
+    with pytest.raises(HomeAssistantError, match="^My Home unreachable$"):
+        await entity(hass).async_update_todo_item(STALE)
+    assert get_chores.await_count == 2
+    await entity(hass).async_update_todo_item(STALE)  # retry of the stale uid
+    complete.assert_awaited_once()

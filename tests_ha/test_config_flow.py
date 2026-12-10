@@ -196,3 +196,15 @@ async def test_reauth_wrong_server_is_cannot_connect(hass):
         )
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "cannot_connect"}
+
+
+async def test_ingress_url_is_cannot_connect(hass):
+    p1, p2 = mock_api()
+    with p1, p2:
+        result = await start(hass)
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {**USER_INPUT, CONF_URL: "http://ha:8123/api/hassio_ingress/abc123/"},
+        )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "cannot_connect"}
