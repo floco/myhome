@@ -87,6 +87,7 @@
     display: flex; align-items: center; justify-content: space-between;
     padding: var(--space-4);
     border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
   }
   .ui-modal-title { font-size: 16px; font-weight: 600; color: var(--text); margin: 0; }
   .ui-modal-close {
@@ -95,11 +96,12 @@
     border-radius: var(--radius-sm);
   }
   .ui-modal-close:hover { background: var(--surface-hover); color: var(--text); }
-  .ui-modal-body { padding: var(--space-4); overflow-y: auto; flex: 1; }
+  .ui-modal-body { padding: var(--space-4); overflow-y: auto; flex: 1; min-height: 0; }
   .ui-modal-footer {
     padding: var(--space-3) var(--space-4);
     border-top: 1px solid var(--border);
     display: flex; justify-content: flex-end; flex-wrap: nowrap; gap: var(--space-2);
     overflow-x: auto;
+    flex-shrink: 0;
   }
 </style>

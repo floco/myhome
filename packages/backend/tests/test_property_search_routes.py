@@ -123,3 +123,50 @@ def test_config_requires_admin(normal_client, home_id):
 def test_ro_user_cannot_create_search(ro_client):
     # ro_client builds its own users fixture; any home id is fine, middleware rejects first.
     assert ro_client.post("/api/homes/h/property-searches", json=SEARCH).status_code == 403
+
+
+def _location(client, home_id, name):
+    resp = client.post(f"/api/homes/{home_id}/locations/locations", json={"name": name})
+    assert resp.status_code == 201, resp.text
+    return resp.json()["id"]
+
+
+def _suggest(home_id, search_id, **kw):
+    fields = dict(id="g1", searchId=search_id, runId="r1", title="Plot", listingUrl="https://a.si/1",
+                  createdAt="2026-11-08T08:00:00+00:00")
+    ps.insert_suggestions(home_id, [PropertySuggestion(**{**fields, **kw})])
+
+
+def _accepted_location(client, home_id):
+    assert client.post(f"/api/homes/{home_id}/property-suggestions/g1/accept").status_code == 201
+    return client.get(f"/api/homes/{home_id}/properties").json()["properties"][0]["locationId"]
+
+
+def test_accept_matches_location_by_city_ignoring_case_and_accents(client, home_id):
+    s = _create(client, home_id)
+    _location(client, home_id, "Ljubljana")
+    loc = _location(client, home_id, "Saint-Émilion")
+    _suggest(home_id, s["id"], city="saint emilion", location="Saint Emilion, Gironde, France")
+    assert _accepted_location(client, home_id) == loc
+
+
+def test_accept_matches_location_from_free_text_location(client, home_id):
+    s = _create(client, home_id)
+    loc = _location(client, home_id, "Novo Mesto")
+    _suggest(home_id, s["id"], location="Novo mesto, Dolenjska, Slovenia")
+    assert _accepted_location(client, home_id) == loc
+
+
+def test_accept_prefers_city_over_region_match(client, home_id):
+    s = _create(client, home_id)
+    _location(client, home_id, "Dolenjska")
+    city = _location(client, home_id, "Novo Mesto")
+    _suggest(home_id, s["id"], city="Novo Mesto", region="Dolenjska", location="Novo Mesto, Dolenjska")
+    assert _accepted_location(client, home_id) == city
+
+
+def test_accept_leaves_location_empty_without_match(client, home_id):
+    s = _create(client, home_id)
+    _location(client, home_id, "Ljubljana")
+    _suggest(home_id, s["id"], city="Koper", location="Koper, Slovenia")
+    assert _accepted_location(client, home_id) is None

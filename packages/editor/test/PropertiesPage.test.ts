@@ -198,3 +198,36 @@ describe("PropertiesPage — suggestions tab", () => {
     unmount(comp);
   });
 });
+
+describe("PropertiesPage — listing link column", () => {
+  it("renders a new-tab link for properties with a listing URL that doesn't open the modal", () => {
+    const store = makeStore([
+      makeProperty({ id: "p1", name: "With link", listingUrl: "https://example.com/l/1" }),
+      makeProperty({ id: "p2", name: "No link", listingUrl: null }),
+      makeProperty({ id: "p3", name: "Bad scheme", listingUrl: "javascript:alert(1)" }),
+    ]);
+    const target = document.createElement("div");
+    document.body.appendChild(target);
+    const comp = mount(PropertiesPage, { target, props: { store, locationsStore: fake(makeLocationsStore()) } });
+    flushSync();
+
+    const headerIcon = target.querySelector("th .listing-icon");
+    expect(headerIcon?.getAttribute("role")).toBe("img");
+    expect(headerIcon?.getAttribute("aria-label")).toBe("Open listing");
+    expect(headerIcon?.getAttribute("aria-hidden")).toBeNull();
+
+    const links = target.querySelectorAll<HTMLAnchorElement>("a.listing-link");
+    expect(links).toHaveLength(1);
+    expect(links[0].getAttribute("href")).toBe("https://example.com/l/1");
+    expect(links[0].target).toBe("_blank");
+    expect(links[0].rel).toContain("noopener");
+
+    links[0].addEventListener("click", (e) => e.preventDefault());
+    links[0].dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    flushSync();
+    expect(target.querySelector(".ui-modal-title")).toBeNull();
+
+    unmount(comp);
+    target.remove();
+  });
+});
