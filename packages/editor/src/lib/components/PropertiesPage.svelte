@@ -256,7 +256,7 @@
       {/snippet}
 
       {#snippet listingHeader()}
-        <span class="listing-icon" title={$_('propertySearch.inbox.openListing')} aria-hidden="true">↗</span>
+        <span class="listing-icon" role="img" title={$_('propertySearch.inbox.openListing')} aria-label={$_('propertySearch.inbox.openListing')}>↗</span>
       {/snippet}
       {#snippet listingCell(p: Property)}
         {@const href = httpUrl(p.listingUrl)}

@@ -211,6 +211,11 @@ describe("PropertiesPage — listing link column", () => {
     const comp = mount(PropertiesPage, { target, props: { store, locationsStore: fake(makeLocationsStore()) } });
     flushSync();
 
+    const headerIcon = target.querySelector("th .listing-icon");
+    expect(headerIcon?.getAttribute("role")).toBe("img");
+    expect(headerIcon?.getAttribute("aria-label")).toBe("Open listing");
+    expect(headerIcon?.getAttribute("aria-hidden")).toBeNull();
+
     const links = target.querySelectorAll<HTMLAnchorElement>("a.listing-link");
     expect(links).toHaveLength(1);
     expect(links[0].getAttribute("href")).toBe("https://example.com/l/1");
