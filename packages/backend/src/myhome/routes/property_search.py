@@ -3,6 +3,8 @@
 and the provider-neutral runner API (claim / complete / fail)."""
 from __future__ import annotations
 
+import re
+import unicodedata
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -19,6 +21,7 @@ from ..models_property_search import (
     PropertySuggestion,
 )
 from ..persistence_activity import log_activity
+from ..persistence_locations import load_locations
 from ..persistence_properties import load_properties, save_properties
 from .. import persistence_property_search as ps
 from .. import property_search_email as email
@@ -93,6 +96,27 @@ def _get_inbox_suggestion(home_id: str, suggestion_id: str) -> PropertySuggestio
     return g
 
 
+def _norm(text: str) -> str:
+    """Case-, accent- and punctuation-insensitive key: "Saint-Émilion" == "saint emilion"."""
+    stripped = "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+    return " ".join(re.sub(r"[^\w]+", " ", stripped.lower()).split())
+
+
+def _match_location_id(home_id: str, g: PropertySuggestion) -> str | None:
+    """Pick the home's location this suggestion is in, most specific place first
+    (city, then the free-text location's parts, then region). Only an
+    unambiguous exact name match counts: a wrong guess is worse than none."""
+    by_name: dict[str, list[str]] = {}
+    for loc in load_locations(home_id).locations:
+        by_name.setdefault(_norm(loc.name), []).append(loc.id)
+    candidates = [g.city or "", *g.location.split(","), g.region or ""]
+    for c in candidates:
+        ids = by_name.get(_norm(c)) if c.strip() else None
+        if ids and len(ids) == 1:
+            return ids[0]
+    return None
+
+
 @router.post("/api/homes/{home_id}/property-suggestions/{suggestion_id}/accept", response_model=Property, status_code=201)
 def accept_suggestion(
     home_id: str, suggestion_id: str, current_user_id: str = Depends(get_current_user_id),
@@ -103,7 +127,7 @@ def accept_suggestion(
         id=str(uuid.uuid4()), name=g.title, emoji="🌳" if g.type == "land" else "🏠",
         type=g.type or "land", status="watching", address=g.location, price=g.price,
         landSize=g.landSize, builtSize=g.builtSize, bedrooms=g.bedrooms, bathrooms=g.bathrooms,
-        listingUrl=g.listingUrl, notes=notes.strip(),
+        listingUrl=g.listingUrl, notes=notes.strip(), locationId=_match_location_id(home_id, g),
     )
     doc = load_properties(home_id)
     doc.properties.append(prop)

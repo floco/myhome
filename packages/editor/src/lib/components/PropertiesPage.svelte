@@ -78,6 +78,17 @@
   let filterModalOpen = $state(false);
   const filtersActive = $derived(statusFilter !== "" || typeFilter !== "");
 
+  // Listing URLs come from the AI runner or free text: only link http(s), never javascript: etc.
+  function httpUrl(u: string | null): string | null {
+    if (!u) return null;
+    try {
+      const url = new URL(u);
+      return url.protocol === "http:" || url.protocol === "https:" ? url.href : null;
+    } catch {
+      return null;
+    }
+  }
+
   const locationMap = $derived(new Map(locationsStore.locations.map((l) => [l.id, l])));
 
   const filteredProperties = $derived(store.properties.filter((p) => {
@@ -244,6 +255,24 @@
         {/if}
       {/snippet}
 
+      {#snippet listingHeader()}
+        <span class="listing-icon" title={$_('propertySearch.inbox.openListing')} aria-hidden="true">↗</span>
+      {/snippet}
+      {#snippet listingCell(p: Property)}
+        {@const href = httpUrl(p.listingUrl)}
+        {#if href}
+          <a
+            class="listing-link"
+            {href}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={$_('propertySearch.inbox.openListing')}
+            aria-label={$_('propertySearch.inbox.openListing')}
+            onclick={(e) => e.stopPropagation()}
+          >↗</a>
+        {/if}
+      {/snippet}
+
       <SortableTable
         columns={[
           { key: "emoji", label: "", sortable: false, cellClass: "emoji-cell", cell: emojiCell },
@@ -254,6 +283,7 @@
           { key: "size", label: $_('properties.page.size'), sortValue: (p) => p.builtSize ?? p.landSize, cell: sizeCell, hideBelow: "tablet" },
           { key: "status", label: $_('works.page.status'), sortValue: (p) => p.status, cell: statusCell },
           { key: "attachments", label: attachmentsHeader, sortValue: (p) => (p.attachments?.length ? 1 : 0), cellClass: "attachments-cell", cell: attachmentsCell, hideBelow: "mobile" },
+          { key: "listing", label: listingHeader, sortValue: (p) => (httpUrl(p.listingUrl) ? 1 : 0), cellClass: "listing-cell", cell: listingCell },
         ] as Column<Property>[]}
         rows={filteredProperties}
         rowKey={(p) => p.id}
@@ -331,6 +361,14 @@
   .desc { font-size: 11px; color: var(--text-faint); font-weight: 400; margin-left: 6px; }
   .status-chip { padding: 2px 7px; border-radius: var(--radius-sm); font-size: 10px; font-weight: 500; }
   :global(.attachments-cell) { width: 32px; text-align: center; color: var(--text-faint); }
+  :global(.listing-cell) { width: 32px; text-align: center; }
+  .listing-icon { color: var(--text-faint); }
+  .listing-link {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 28px; height: 28px; border-radius: var(--radius-sm);
+    color: var(--accent); text-decoration: none; font-weight: 600;
+  }
+  .listing-link:hover { background: var(--surface-hover); }
 
   .footer { padding: var(--space-2) var(--space-4); border-top: 1px solid var(--border); font-size: 11px; color: var(--text-faint); flex-shrink: 0; }
 </style>
